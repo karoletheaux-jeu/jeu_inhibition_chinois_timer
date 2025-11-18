@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>逃离模式 - 抑制游戏</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Helvetica Neue', Helvetica, Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 10px;
+            overflow-x: hidden;
+        }
+        
+        .container {
+            background: rgba(255, 255, 255, 0.95);
+            backdrop-filter: blur(10px);
+            border-radius: 15px;
+            box-shadow: 0 15px 30px rgba(0,0,0,0.2);
+            max-width: 500px;
+            width: 100%;
+            overflow: hidden;
+            position: relative;
+        }
+        
+        .header {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            padding: 15px;
+            text-align: center;
+            position: relative;
+        }
+        
+        .header::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="20" cy="20" r="2" fill="rgba(255,255,255,0.1)"/><circle cx="80" cy="30" r="1.5" fill="rgba(255,255,255,0.1)"/><circle cx="40" cy="70" r="1" fill="rgba(255,255,255,0.1)"/><circle cx="70" cy="80" r="2.5" fill="rgba(255,255,255,0.1)"/></svg>');
+        }
+        
+        .header h1 {
+            font-size: 1.5em;
+            margin-bottom: 5px;
+            font-weight: 300;
+            position: relative;
+            z-index: 1;
+        }
+        
+        .content {
+            padding: 15px;
+        }
+        
+        .game-instructions {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            text-align: center;
+            font-size: 0.9em;
+        }
+        
+        .challenge-grid {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 12px;
+            margin: 15px 0;
+        }
+        
+        .challenge-card {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 12px;
+            padding: 12px;
+            text-align: center;
+            border: 2px solid transparent;
+            transition: all 0.3s;
+        }
+        
+        .challenge-card h3 {
+            font-size: 1.1em;
+            margin-bottom: 8px;
+        }
+        
+        .challenge-card p {
+            font-size: 0.85em;
+            line-height: 1.6;
+        }
+
+        .opposite-colors-guide {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.3), rgba(118, 75, 162, 0.3));
+            border-radius: 12px;
+            padding: 12px;
+            margin-top: 15px;
+            border: 2px solid rgba(102, 126, 234, 0.5);
+        }
+
+        .opposite-colors-guide h4 {
+            font-size: 1em;
+            margin-bottom: 10px;
+            text-align: center;
+            color: #333;
+        }
+
+        .color-pairs {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .color-pair {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            font-weight: bold;
+            font-size: 0.9em;
+            color: #333;
+        }
+
+        .color-box {
+            width: 30px;
+            height: 30px;
+            border-radius: 6px;
+            border: 2px solid white;
+            box-shadow: 0 3px 8px rgba(0,0,0,0.2);
+        }
+
+        .color-red { background: linear-gradient(135deg, #ff6b6b, #ee5a52); }
+        .color-green { background: linear-gradient(135deg, #51cf66, #37b24d); }
+        .color-blue { background: linear-gradient(135deg, #4dabf7, #339af0); }
+        .color-yellow { background: linear-gradient(135deg, #ffd43b, #fab005); }
+        
+        /* 斯特鲁普测试的彩色文字类 */
+        .text-红色 { color: #ff6b6b; }
+        .text-绿色 { color: #51cf66; }
+        .text-蓝色 { color: #4dabf7; }
+        .text-黄色 { color: #ffd43b; }
+        
+        .game-area {
+            background: #1a1a2e;
+            border-radius: 12px;
+            padding: 15px;
+            margin: 15px 0;
+            position: relative;
+            min-height: 320px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .status-panel {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            right: 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            color: white;
+            font-weight: bold;
+            font-size: 0.75em;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+        
+        .status-item {
+            background: rgba(255, 255, 255, 0.1);
+            padding: 6px 10px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+        }
+        
+        .timer-display {
+            background: rgba(255, 215, 0, 0.2);
+            color: #ffd700;
+            padding: 6px 12px;
+            border-radius: 15px;
+            backdrop-filter: blur(10px);
+            font-weight: bold;
+            border: 1px solid rgba(255, 215, 0, 0.3);
+        }
+        
+        .arrow-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            margin: 15px 0;
+            max-width: 280px;
+        }
+        
+        .arrow {
+            width: 100%;
+            aspect-ratio: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2em;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 2px solid transparent;
+            user-select: none;
+            touch-action: manipulation;
+        }
+        
+        .arrow:active {
+            transform: scale(0.95);
+        }
+        
+        .arrow-up { background: linear-gradient(135deg, #ff6b6b, #ee5a52); }
+        .arrow-down { background: linear-gradient(135deg, #4ecdc4, #44a08d); }
+        .arrow-left { background: linear-gradient(135deg, #45b7d1, #3498db); }
+        .arrow-right { background: linear-gradient(135deg, #f093fb, #f5576c); }
+        
+        .target-arrow-container {
+            width: 140px;
+            height: 140px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 50%;
+            border: 3px solid rgba(255, 255, 255, 0.3);
+            margin: 15px 0;
+        }
+        
+        .target-arrow {
+            font-size: 4em;
+            transition: transform 0.3s;
+        }
+        
+        .challenge-instruction {
+            text-align: center;
+            color: white;
+            font-size: 1em;
+            margin: 15px 0;
+            padding: 0 10px;
+            font-weight: 500;
+            line-height: 1.5;
+        }
+        
+        .word-display {
+            font-size: 2.5em;
+            font-weight: bold;
+            color: white;
+            margin: 20px 0;
+            padding: 15px 20px;
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 15px;
+            min-height: 80px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .button-group {
+            display: flex;
+            gap: 8px;
+            margin: 15px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+        
+        .btn {
+            padding: 10px 18px;
+            font-size: 0.9em;
+            border: none;
+            border-radius: 25px;
+            cursor: pointer;
+            font-weight: bold;
+            transition: all 0.3s;
+            color: white;
+            letter-spacing: 1px;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+            touch-action: manipulation;
+            min-width: 100px;
+        }
+        
+        .btn:active {
+            transform: scale(0.95);
+        }
+        
+        .btn-primary {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        
+        .btn-secondary {
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+        }
+        
+        .btn-success {
+            background: linear-gradient(135deg, #00d2ff 0%, #3a7bd5 100%);
+        }
+        
+        .btn-danger {
+            background: linear-gradient(135deg, #ff6b6b 0%, #ee5a6f 100%);
+        }
+        
+        .hidden {
+            display: none !important;
+        }
+        
+        .color-options {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 10px;
+            max-width: 280px;
+            margin: 15px auto;
+        }
+        
+        .color-option {
+            padding: 15px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            border: 3px solid white;
+            font-weight: bold;
+            color: white;
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3);
+            touch-action: manipulation;
+        }
+        
+        .color-option:active {
+            transform: scale(0.95);
+        }
+        
+        .game-feedback {
+            position: absolute;
+            bottom: 15px;
+            left: 50%;
+            transform: translateX(-50%);
+            font-size: 1em;
+            font-weight: bold;
+            text-align: center;
+            transition: all 0.3s;
+            padding: 8px 15px;
+            border-radius: 20px;
+            background: rgba(0, 0, 0, 0.3);
+            backdrop-filter: blur(10px);
+            max-width: 90%;
+        }
+        
+        .lives-display {
+            display: flex;
+            gap: 4px;
+            align-items: center;
+        }
+        
+        .life-heart {
+            font-size: 1em;
+        }
+        
+        .results-panel {
+            padding: 15px;
+        }
+        
+        .result-card {
+            background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1));
+            border-radius: 12px;
+            padding: 15px;
+            margin: 10px 0;
+            border-left: 4px solid #667eea;
+        }
+        
+        .result-title {
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+        
+        .result-value {
+            font-size: 1.5em;
+            font-weight: bold;
+            color: #333;
+        }
+        
+        .performance-badge {
+            text-align: center;
+            padding: 20px;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+            border-radius: 15px;
+            margin: 15px 0;
+        }
+        
+        .performance-badge h3 {
+            font-size: 1.2em;
+            margin-bottom: 8px;
+        }
+        
+        .performance-badge p {
+            font-size: 0.85em;
+            line-height: 1.6;
+        }
+        
+        .cognitive-metrics {
+            display: grid;
+            grid-template-columns: 1fr;
+            gap: 10px;
+            margin: 15px 0;
+        }
+        
+        .metric-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px;
+            background: rgba(102, 126, 234, 0.1);
+            border-radius: 8px;
+        }
+        
+        .metric-label {
+            font-size: 0.85em;
+            color: #666;
+        }
+        
+        .metric-value {
+            font-size: 0.95em;
+            font-weight: bold;
+            color: #667eea;
+        }
+        
+        .improvement-tips {
+            background: linear-gradient(135deg, rgba(240, 147, 251, 0.1), rgba(245, 87, 108, 0.1));
+            border-radius: 12px;
+            padding: 15px;
+            margin: 15px 0;
+        }
+        
+        .improvement-tips h4 {
+            font-size: 1em;
+            color: #333;
+            margin-bottom: 10px;
+        }
+        
+        .improvement-tips ul {
+            font-size: 0.8em;
+            line-height: 1.6;
+            color: #666;
+        }
+        
+        .challenge-detail {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 8px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 8px;
+            margin: 5px 0;
+            font-size: 0.8em;
+        }
+        
+        .countdown-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            height: 4px;
+            background: linear-gradient(90deg, #00d2ff 0%, #3a7bd5 100%);
+            transition: width 0.1s linear;
+            border-radius: 0 0 12px 12px;
+        }
+
+        @media (max-width: 360px) {
+            .header h1 {
+                font-size: 1.2em;
+            }
+            
+            .btn {
+                padding: 8px 15px;
+                font-size: 0.8em;
+                min-width: 90px;
+            }
+            
+            .word-display {
+                font-size: 2em;
+                min-height: 70px;
+            }
+            
+            .target-arrow-container {
+                width: 120px;
+                height: 120px;
+            }
+            
+            .target-arrow {
+                font-size: 3.5em;
+            }
+            
+            .challenge-instruction {
+                font-size: 0.9em;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <!-- 欢迎界面 -->
+        <div id="welcome-screen">
+            <div class="header">
+                <h1>🧠 逃离模式</h1>
+                <p style="margin: 5px 0; font-size: 0.9em;">认知抑制游戏</p>
+            </div>
+            <div class="content">
+                <div class="game-instructions">
+                    <h2 style="font-size: 1.2em; margin-bottom: 10px;">🎯 你的任务</h2>
+                    <p style="font-size: 0.85em;">抵制你的自动反应！始终做<strong>与大脑自然告诉你的相反</strong>的事情。</p>
+                </div>
+                
+                <div class="challenge-grid">
+                    <div class="challenge-card">
+                        <h3>🔄 反义词挑战</h3>
+                        <p>显示词：热<br>点击：冷<br>（选择相反的！）</p>
+                    </div>
+                    
+                    <div class="challenge-card">
+                        <h3>🎨 相反颜色</h3>
+                        <p>点击<strong>相反</strong>的颜色<br>红 ↔ 绿<br>蓝 ↔ 黄</p>
+                        <div class="opposite-colors-guide">
+                            <h4>要记住的配对：</h4>
+                            <div class="color-pairs">
+                                <div class="color-pair">
+                                    <div class="color-box color-red"></div>
+                                    <span>↔</span>
+                                    <div class="color-box color-green"></div>
+                                </div>
+                                <div class="color-pair">
+                                    <div class="color-box color-blue"></div>
+                                    <span>↔</span>
+                                    <div class="color-box color-yellow"></div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <div class="challenge-card">
+                        <h3>📝 斯特鲁普测试</h3>
+                        <p>识别<strong>墨水的颜色</strong><br>忽略写的字！</p>
+                    </div>
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="startGame()">🚀 开始</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 游戏界面 -->
+        <div id="game-screen" class="hidden">
+            <div class="header">
+                <h1>🧠 逃离模式</h1>
+            </div>
+            <div class="content">
+                <div class="game-area">
+                    <div class="status-panel">
+                        <div class="status-item">
+                            <div class="lives-display">
+                                <span id="lives-hearts"></span>
+                            </div>
+                        </div>
+                        <div class="timer-display">
+                            ⏱️ <span id="timer-display">0.0秒</span>
+                        </div>
+                        <div class="status-item">
+                            关卡：<span id="current-level">1</span>
+                        </div>
+                        <div class="status-item">
+                            分数：<span id="current-score">0</span>
+                        </div>
+                    </div>
+                    
+                    <div id="game-content"></div>
+                    
+                    <div id="game-feedback" class="game-feedback"></div>
+                    
+                    <div class="countdown-bar" id="countdown-bar"></div>
+                </div>
+                
+                <div class="button-group">
+                    <button id="next-btn" class="btn btn-success hidden" onclick="nextChallenge()">下一个 ➔</button>
+                    <button class="btn btn-danger" onclick="quitGame()">退出</button>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 结果界面 -->
+        <div id="results-screen" class="hidden">
+            <div class="header">
+                <h1>📊 结果</h1>
+            </div>
+            <div class="results-panel">
+                <div class="performance-badge" id="performance-level">
+                    <h3>表现</h3>
+                    <p id="performance-text"></p>
+                </div>
+                
+                <div class="result-card">
+                    <div class="result-title">最终得分</div>
+                    <div class="result-value" id="final-score">0</div>
+                </div>
+                
+                <div class="result-card">
+                    <div class="result-title">成功率</div>
+                    <div class="result-value" id="success-rate">0%</div>
+                </div>
+                
+                <div class="result-card">
+                    <div class="result-title">达到的最高关卡</div>
+                    <div class="result-value" id="max-level">1</div>
+                </div>
+                
+                <div class="result-card">
+                    <div class="result-title">抑制错误</div>
+                    <div class="result-value" id="inhibition-errors">0</div>
+                </div>
+                
+                <div style="margin: 15px 0;">
+                    <h4 style="font-size: 0.95em; color: #333; margin-bottom: 8px;">📈 各挑战表现</h4>
+                    <div class="challenge-detail">
+                        <span>🔄 反义词</span>
+                        <span id="antonym-performance">0%</span>
+                    </div>
+                    <div class="challenge-detail">
+                        <span>🎨 相反颜色</span>
+                        <span id="color-inverse-performance">0%</span>
+                    </div>
+                    <div class="challenge-detail">
+                        <span>📝 斯特鲁普测试</span>
+                        <span id="stroop-performance">0%</span>
+                    </div>
+                </div>
+                
+                <div style="margin: 15px 0;">
+                    <h4 style="font-size: 0.95em; color: #333; margin-bottom: 8px;">⏱️ 平均反应时间</h4>
+                    <div class="challenge-detail">
+                        <span>🔄 反义词</span>
+                        <span id="antonym-time">-</span>
+                    </div>
+                    <div class="challenge-detail">
+                        <span>🎨 相反颜色</span>
+                        <span id="color-inverse-time">-</span>
+                    </div>
+                    <div class="challenge-detail">
+                        <span>📝 斯特鲁普测试</span>
+                        <span id="stroop-time">-</span>
+                    </div>
+                </div>
+                
+                <div class="cognitive-metrics">
+                    <h4 style="font-size: 0.95em; color: #333; margin-bottom: 8px;">🧠 认知能力</h4>
+                    <div class="metric-row">
+                        <span class="metric-label">抵抗自动化</span>
+                        <span class="metric-value" id="automatism-resistance">-</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">认知灵活性</span>
+                        <span class="metric-value" id="cognitive-flexibility">-</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">注意力控制</span>
+                        <span class="metric-value" id="attention-control">-</span>
+                    </div>
+                    <div class="metric-row">
+                        <span class="metric-label">抑制速度</span>
+                        <span class="metric-value" id="inhibition-speed">-</span>
+                    </div>
+                </div>
+                
+                <div class="improvement-tips" style="background: linear-gradient(135deg, rgba(102, 126, 234, 0.1), rgba(118, 75, 162, 0.1)); border-left: 4px solid #667eea;">
+                    <h4>🔬 临床分析</h4>
+                    <div id="clinical-analysis" style="font-size: 0.8em; line-height: 1.6; color: #666;"></div>
+                </div>
+                
+                <div class="improvement-tips">
+                    <h4>💡 改进建议</h4>
+                    <div id="improvement-tips" style="font-size: 0.8em; line-height: 1.6; color: #666;"></div>
+                </div>
+                
+                <div class="button-group">
+                    <button class="btn btn-primary" onclick="restartGame()">🔄 再玩一次</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 游戏状态
+        let currentLevel = 1;
+        let currentScore = 0;
+        let lives = 3;
+        let challengeIndex = 0;
+        const MAX_LEVELS = 25;
+        const STARTING_LIVES = 3;
+        
+        // 计时器变量
+        let challengeStartTime = 0;
+        let timerInterval = null;
+        
+        const challenges = ['antonym', 'color-inverse', 'stroop'];
+        
+        let gameStats = {
+            totalAttempts: 0,
+            successfulAttempts: 0,
+            inhibitionErrors: 0,
+            antonymChallenges: { 
+                attempts: 0, 
+                success: 0,
+                responseTimes: []
+            },
+            colorInverseChallenges: { 
+                attempts: 0, 
+                success: 0,
+                responseTimes: []
+            },
+            stroopChallenges: { 
+                attempts: 0, 
+                success: 0,
+                responseTimes: []
+            }
+        };
+        
+        // 反义词对
+        const antonymPairs = [
+            ['热', '冷'], ['高', '低'], ['大', '小'],
+            ['强', '弱'], ['快', '慢'], ['昼', '夜'],
+            ['开', '关'], ['满', '空'], ['始', '终'],
+            ['富', '穷'], ['少', '老'], ['明', '暗'],
+            ['硬', '软'], ['易', '难'], ['净', '脏'],
+            ['重', '轻'], ['长', '短'], ['宽', '窄']
+        ];
+        
+        // 颜色对和斯特鲁普测试的词
+        const colors = ['红色', '绿色', '蓝色', '黄色'];
+        const colorClasses = ['color-red', 'color-green', 'color-blue', 'color-yellow'];
+        
+        function startGame() {
+            currentLevel = 1;
+            currentScore = 0;
+            lives = STARTING_LIVES;
+            challengeIndex = 0;
+            
+            // 清理计时器
+            stopTimer();
+            
+            gameStats = {
+                totalAttempts: 0,
+                successfulAttempts: 0,
+                inhibitionErrors: 0,
+                antonymChallenges: { 
+                    attempts: 0, 
+                    success: 0,
+                    responseTimes: []
+                },
+                colorInverseChallenges: { 
+                    attempts: 0, 
+                    success: 0,
+                    responseTimes: []
+                },
+                stroopChallenges: { 
+                    attempts: 0, 
+                    success: 0,
+                    responseTimes: []
+                }
+            };
+            
+            document.getElementById('welcome-screen').classList.add('hidden');
+            document.getElementById('game-screen').classList.remove('hidden');
+            
+            updateUI();
+            startAntonymChallenge();
+        }
+        
+        function updateUI() {
+            document.getElementById('current-level').textContent = currentLevel;
+            document.getElementById('current-score').textContent = currentScore;
+            
+            const heartsContainer = document.getElementById('lives-hearts');
+            heartsContainer.innerHTML = '❤️'.repeat(lives) + '🖤'.repeat(STARTING_LIVES - lives);
+        }
+        
+        function startTimer() {
+            challengeStartTime = Date.now();
+            stopTimer();
+            
+            // 重置显示
+            document.getElementById('timer-display').textContent = '0.0秒';
+            
+            timerInterval = setInterval(() => {
+                const elapsed = (Date.now() - challengeStartTime) / 1000;
+                document.getElementById('timer-display').textContent = elapsed.toFixed(1) + '秒';
+            }, 100);
+        }
+        
+        function stopTimer() {
+            if (timerInterval) {
+                clearInterval(timerInterval);
+                timerInterval = null;
+            }
+        }
+        
+        function getResponseTime() {
+            stopTimer();
+            return (Date.now() - challengeStartTime) / 1000;
+        }
+        
+        function startAntonymChallenge() {
+            const pair = antonymPairs[Math.floor(Math.random() * antonymPairs.length)];
+            const displayedWord = pair[0];
+            const correctAnswer = pair[1];
+            
+            const shuffledOptions = [...pair].sort(() => Math.random() - 0.5);
+            
+            const content = `
+                <div class="challenge-instruction">
+                    🔄 点击反义词<br>（显示词的相反）
+                </div>
+                <div class="word-display">${displayedWord}</div>
+                <div class="button-group">
+                    ${shuffledOptions.map(word => 
+                        `<button class="btn btn-secondary" onclick="checkAntonym('${word}', '${displayedWord}', '${correctAnswer}')">${word}</button>`
+                    ).join('')}
+                </div>
+            `;
+            
+            document.getElementById('game-content').innerHTML = content;
+            startTimer();
+        }
+        
+        function checkAntonym(selected, displayed, correct) {
+            const responseTime = getResponseTime();
+            
+            gameStats.totalAttempts++;
+            gameStats.antonymChallenges.attempts++;
+            gameStats.antonymChallenges.responseTimes.push(responseTime);
+            
+            if (selected === correct) {
+                gameStats.successfulAttempts++;
+                gameStats.antonymChallenges.success++;
+                handleSuccess('✅ 完美！你抵制了自动反应！');
+            } else if (selected === displayed) {
+                gameStats.inhibitionErrors++;
+                handleError('❌ 抑制错误！你点击了显示的词而不是它的反义词。');
+            } else {
+                handleError('❌ 错误答案。' + displayed + '的反义词是' + correct);
+            }
+        }
+        
+        function startColorInverseChallenge() {
+            const colorIndex = Math.floor(Math.random() * colors.length);
+            let oppositeIndex;
+            
+            if (colorIndex === 0) oppositeIndex = 1;
+            else if (colorIndex === 1) oppositeIndex = 0;
+            else if (colorIndex === 2) oppositeIndex = 3;
+            else oppositeIndex = 2;
+            
+            const displayedColor = colors[colorIndex];
+            const displayedColorClass = colorClasses[colorIndex];
+            const oppositeColor = colors[oppositeIndex];
+            
+            const content = `
+                <div class="challenge-instruction">
+                    🎨 点击相反的颜色<br>
+                    （红↔绿，蓝↔黄）
+                </div>
+                <div class="target-arrow-container">
+                    <div class="color-box ${displayedColorClass}" style="width: 80px; height: 80px;"></div>
+                </div>
+                <div class="color-options">
+                    ${colors.map((color, idx) => 
+                        `<div class="color-option ${colorClasses[idx]}" onclick="checkColorInverse('${color}', '${displayedColor}', '${oppositeColor}')">${color}</div>`
+                    ).join('')}
+                </div>
+            `;
+            
+            document.getElementById('game-content').innerHTML = content;
+            startTimer();
+        }
+        
+        function checkColorInverse(selected, displayed, correct) {
+            const responseTime = getResponseTime();
+            
+            gameStats.totalAttempts++;
+            gameStats.colorInverseChallenges.attempts++;
+            gameStats.colorInverseChallenges.responseTimes.push(responseTime);
+            
+            if (selected === correct) {
+                gameStats.successfulAttempts++;
+                gameStats.colorInverseChallenges.success++;
+                handleSuccess('✅ 很好！你找到了相反的颜色！');
+            } else if (selected === displayed) {
+                gameStats.inhibitionErrors++;
+                handleError('❌ 抑制错误！你点击了显示的颜色。');
+            } else {
+                handleError('❌ 错误答案。' + displayed + '的相反颜色是' + correct);
+            }
+        }
+        
+        function startStroopChallenge() {
+            const wordIndex = Math.floor(Math.random() * colors.length);
+            let colorIndex = Math.floor(Math.random() * colors.length);
+            
+            while (wordIndex === colorIndex) {
+                colorIndex = Math.floor(Math.random() * colors.length);
+            }
+            
+            const word = colors[wordIndex];
+            const inkColor = colors[colorIndex];
+            const textColorClass = 'text-' + inkColor;
+            
+            const content = `
+                <div class="challenge-instruction">
+                    📝 墨水是什么颜色？<br>
+                    （忽略写的字！）
+                </div>
+                <div style="text-align: center; margin: 30px 0;">
+                    <span class="${textColorClass}" style="font-size: 3em; font-weight: bold;">${word}</span>
+                </div>
+                <div class="color-options">
+                    ${colors.map((color, idx) => 
+                        `<div class="color-option ${colorClasses[idx]}" onclick="checkStroop('${color}', '${word}', '${inkColor}')">${color}</div>`
+                    ).join('')}
+                </div>
+            `;
+            
+            document.getElementById('game-content').innerHTML = content;
+            startTimer();
+        }
+        
+        function checkStroop(selected, word, correctInkColor) {
+            const responseTime = getResponseTime();
+            
+            gameStats.totalAttempts++;
+            gameStats.stroopChallenges.attempts++;
+            gameStats.stroopChallenges.responseTimes.push(responseTime);
+            
+            if (selected === correctInkColor) {
+                gameStats.successfulAttempts++;
+                gameStats.stroopChallenges.success++;
+                handleSuccess('✅ 完美！你忽略了文字并识别了墨水颜色！');
+            } else if (selected === word) {
+                gameStats.inhibitionErrors++;
+                handleError('❌ 抑制错误！你读了文字而不是识别墨水颜色。');
+            } else {
+                handleError('❌ 错误答案。墨水颜色是' + correctInkColor);
+            }
+        }
+        
+        function handleSuccess(message) {
+            currentScore += 100 * currentLevel;
+            showFeedback(message, 'success');
+            updateUI();
+            
+            setTimeout(() => {
+                document.getElementById('next-btn').classList.remove('hidden');
+            }, 1500);
+        }
+        
+        function handleError(message) {
+            lives--;
+            showFeedback(message, 'error');
+            updateUI();
+            
+            if (lives <= 0) {
+                setTimeout(() => {
+                    endGame(false);
+                }, 2000);
+            } else {
+                setTimeout(() => {
+                    document.getElementById('next-btn').classList.remove('hidden');
+                }, 1500);
+            }
+        }
+        
+        function showFeedback(message, type) {
+            const feedback = document.getElementById('game-feedback');
+            feedback.textContent = message;
+            
+            switch(type) {
+                case 'success':
+                    feedback.style.color = '#00d4aa';
+                    break;
+                case 'error':
+                    feedback.style.color = '#ff6b6b';
+                    break;
+                default:
+                    feedback.style.color = '#ffffff';
+            }
+            
+            feedback.style.transform = 'scale(1.1)';
+            setTimeout(() => {
+                feedback.style.transform = 'scale(1)';
+            }, 300);
+        }
+        
+        function nextChallenge() {
+            stopTimer();
+            document.getElementById('game-feedback').textContent = '';
+            document.getElementById('next-btn').classList.add('hidden');
+            
+            challengeIndex = (challengeIndex + 1) % challenges.length;
+            
+            if (challengeIndex === 0) {
+                currentLevel++;
+                updateUI();
+                
+                if (currentLevel > MAX_LEVELS) {
+                    setTimeout(() => {
+                        endGame(true);
+                    }, 1000);
+                    return;
+                }
+            }
+            
+            switch (challenges[challengeIndex]) {
+                case 'antonym':
+                    startAntonymChallenge();
+                    break;
+                case 'color-inverse':
+                    startColorInverseChallenge();
+                    break;
+                case 'stroop':
+                    startStroopChallenge();
+                    break;
+            }
+        }
+        
+        function quitGame() {
+            endGame(false);
+        }
+        
+        function endGame(completedAllLevels = false) {
+            stopTimer();
+            document.getElementById('game-screen').classList.add('hidden');
+            document.getElementById('results-screen').classList.remove('hidden');
+            calculateResults(completedAllLevels);
+        }
+        
+        function calculateResults(completedAllLevels = false) {
+            const successRate = gameStats.totalAttempts > 0 ? 
+                Math.round((gameStats.successfulAttempts / gameStats.totalAttempts) * 100) : 0;
+            
+            const antonymRate = gameStats.antonymChallenges.attempts > 0 ?
+                Math.round((gameStats.antonymChallenges.success / gameStats.antonymChallenges.attempts) * 100) : 0;
+            
+            const colorInverseRate = gameStats.colorInverseChallenges.attempts > 0 ?
+                Math.round((gameStats.colorInverseChallenges.success / gameStats.colorInverseChallenges.attempts) * 100) : 0;
+            
+            const stroopRate = gameStats.stroopChallenges.attempts > 0 ?
+                Math.round((gameStats.stroopChallenges.success / gameStats.stroopChallenges.attempts) * 100) : 0;
+            
+            // 计算平均时间
+            const antonymAvgTime = calculateAverage(gameStats.antonymChallenges.responseTimes);
+            const colorInverseAvgTime = calculateAverage(gameStats.colorInverseChallenges.responseTimes);
+            const stroopAvgTime = calculateAverage(gameStats.stroopChallenges.responseTimes);
+            const overallAvgTime = calculateAverage([
+                ...gameStats.antonymChallenges.responseTimes,
+                ...gameStats.colorInverseChallenges.responseTimes,
+                ...gameStats.stroopChallenges.responseTimes
+            ]);
+            
+            document.getElementById('final-score').textContent = currentScore;
+            document.getElementById('success-rate').textContent = successRate + '%';
+            document.getElementById('inhibition-errors').textContent = gameStats.inhibitionErrors;
+            document.getElementById('max-level').textContent = currentLevel;
+            
+            document.getElementById('antonym-performance').textContent = `${antonymRate}% (${gameStats.antonymChallenges.success}/${gameStats.antonymChallenges.attempts})`;
+            document.getElementById('color-inverse-performance').textContent = `${colorInverseRate}% (${gameStats.colorInverseChallenges.success}/${gameStats.colorInverseChallenges.attempts})`;
+            document.getElementById('stroop-performance').textContent = `${stroopRate}% (${gameStats.stroopChallenges.success}/${gameStats.stroopChallenges.attempts})`;
+            
+            // 显示反应时间
+            document.getElementById('antonym-time').textContent = antonymAvgTime > 0 ? antonymAvgTime.toFixed(2) + '秒' : '-';
+            document.getElementById('color-inverse-time').textContent = colorInverseAvgTime > 0 ? colorInverseAvgTime.toFixed(2) + '秒' : '-';
+            document.getElementById('stroop-time').textContent = stroopAvgTime > 0 ? stroopAvgTime.toFixed(2) + '秒' : '-';
+            
+            let performanceLevel = '';
+            let performanceText = '';
+            
+            if (completedAllLevels) {
+                performanceLevel = '🎉 冠军！';
+                performanceText = '太棒了！你完成了全部25个关卡！你的抑制控制能力非常出色。';
+            } else if (successRate >= 80) {
+                performanceLevel = '🏆 卓越掌握';
+                performanceText = '你的抑制控制能力非常出色！你有效地抵制了自动反应。';
+            } else if (successRate >= 60) {
+                performanceLevel = '🥈 良好控制';
+                performanceText = '你展示了良好的抵制自动模式的能力。';
+            } else if (successRate >= 40) {
+                performanceLevel = '🥉 进步中';
+                performanceText = '你的大脑开始发展抵制自动反应的能力。';
+            } else {
+                performanceLevel = '📈 初学者';
+                performanceText = '继续练习！认知抑制能力会随着练习而提高。';
+            }
+            
+            document.getElementById('performance-level').querySelector('h3').textContent = performanceLevel;
+            document.getElementById('performance-text').textContent = performanceText;
+            
+            document.getElementById('automatism-resistance').textContent = getResistanceLevel(gameStats.inhibitionErrors);
+            document.getElementById('cognitive-flexibility').textContent = getFlexibilityLevel(successRate);
+            document.getElementById('attention-control').textContent = getAttentionLevel(currentLevel);
+            document.getElementById('inhibition-speed').textContent = getInhibitionSpeed(overallAvgTime);
+            
+            generateClinicalAnalysis(overallAvgTime, antonymAvgTime, colorInverseAvgTime, stroopAvgTime, gameStats.inhibitionErrors, successRate);
+            generateImprovementTips(successRate, gameStats.inhibitionErrors);
+        }
+        
+        function calculateAverage(times) {
+            if (times.length === 0) return 0;
+            const sum = times.reduce((a, b) => a + b, 0);
+            return sum / times.length;
+        }
+        
+        function getInhibitionSpeed(avgTime) {
+            if (avgTime === 0) return '-';
+            if (avgTime < 2.0) return '非常快';
+            if (avgTime < 3.0) return '快';
+            if (avgTime < 4.5) return '正常';
+            if (avgTime < 6.0) return '慢';
+            return '非常慢';
+        }
+        
+        function generateClinicalAnalysis(overallAvgTime, antonymAvgTime, colorInverseAvgTime, stroopAvgTime, errors, successRate) {
+            const analysis = [];
+            
+            analysis.push('<strong>📊 反应时间解读：</strong><br>');
+            
+            if (overallAvgTime < 2.5) {
+                analysis.push('• 整体<strong>快速</strong>反应时间（< 2.5秒）：出色的抑制控制和高效的认知处理。<br>');
+            } else if (overallAvgTime < 4.0) {
+                analysis.push('• 反应时间<strong>在正常范围内</strong>（2.5-4秒）：功能性抑制控制，有适度的认知努力。<br>');
+            } else if (overallAvgTime < 6.0) {
+                analysis.push('• <strong>略微延长</strong>的反应时间（4-6秒）：抑制需要显著的认知努力。这表明抑制自动反应存在困难。<br>');
+            } else {
+                analysis.push('• <strong>非常延长</strong>的反应时间（> 6秒）：认知抑制需要相当大的努力。建议定期练习以使抑制过程自动化。<br>');
+            }
+            
+            // 三种挑战类型的比较分析
+            const times = [
+                { name: '反义词', time: antonymAvgTime },
+                { name: '相反颜色', time: colorInverseAvgTime },
+                { name: '斯特鲁普测试', time: stroopAvgTime }
+            ].filter(t => t.time > 0).sort((a, b) => b.time - a.time);
+            
+            if (times.length > 0) {
+                analysis.push('<br><strong>🎯 需要改进的方面：</strong><br>');
+                const slowest = times[0];
+                
+                if (slowest.name === '斯特鲁普测试' && slowest.time > 4.0) {
+                    analysis.push('• 斯特鲁普测试是你最慢的挑战。这表明抑制自动阅读存在困难。练习只关注视觉特征（颜色），同时忽略语义内容（文字）。<br>');
+                } else if (slowest.name === '反义词' && slowest.time > 4.0) {
+                    analysis.push('• 反义词需要更多时间。这表明抑制明显反应（显示的词）并积极寻找其相反词需要很大努力。练习快速联想反义词对。<br>');
+                } else if (slowest.name === '相反颜色' && slowest.time > 4.0) {
+                    analysis.push('• 相反颜色是你的困难点。努力记住配对（红↔绿，蓝↔黄）以使反转过程自动化。<br>');
+                }
+            }
+            
+            // 错误/时间一致性分析
+            if (errors > 5 && overallAvgTime < 3.0) {
+                analysis.push('<br>• ⚠️ <strong>冲动型特征</strong>：你反应很快但犯了很多错误。放慢反应时间以提高准确性。可以通过在点击前花时间验证答案来改善认知冲动性。<br>');
+            } else if (errors < 3 && overallAvgTime > 5.0) {
+                analysis.push('<br>• 🎯 <strong>反思型特征</strong>：你花了必要的时间，错误很少。太好了！随着练习，你的速度会自然提高，同时保持这种准确性。<br>');
+            } else if (errors > 5 && overallAvgTime > 5.0) {
+                analysis.push('<br>• 💪 <strong>需要训练</strong>：认知抑制仍需发展。定期练习这些练习以加强你的执行功能。<br>');
+            }
+            
+            document.getElementById('clinical-analysis').innerHTML = analysis.join('');
+        }
+        
+        function getResistanceLevel(errors) {
+            if (errors <= 2) return '优秀';
+            if (errors <= 5) return '良好';
+            if (errors <= 8) return '中等';
+            return '需发展';
+        }
+        
+        function getFlexibilityLevel(rate) {
+            if (rate >= 80) return '非常高';
+            if (rate >= 60) return '高';
+            if (rate >= 40) return '中等';
+            return '需改进';
+        }
+        
+        function getAttentionLevel(level) {
+            if (level >= 20) return '出色';
+            if (level >= 15) return '优秀';
+            if (level >= 10) return '很好';
+            if (level >= 5) return '好';
+            if (level >= 3) return '满意';
+            return '需努力';
+        }
+        
+        function generateImprovementTips(successRate, errors) {
+            const tips = [];
+            
+            if (errors > 5) {
+                tips.push('• 在反应前花更多时间 - 放慢自动反应');
+            }
+            
+            if (successRate < 60) {
+                tips.push('• 在每个挑战前仔细阅读说明');
+                tips.push('• 专注于你第一冲动的相反');
+            }
+            
+            if (gameStats.antonymChallenges.attempts > 0 && 
+                gameStats.antonymChallenges.success / gameStats.antonymChallenges.attempts < 0.7) {
+                tips.push('• 对于反义词：抵制点击显示词的冲动，寻找它的相反词');
+            }
+            
+            if (gameStats.colorInverseChallenges.attempts > 0 && 
+                gameStats.colorInverseChallenges.success / gameStats.colorInverseChallenges.attempts < 0.7) {
+                tips.push('• 对于相反颜色：快速识别配对（红↔绿或蓝↔黄）');
+            }
+            
+            if (gameStats.stroopChallenges.attempts > 0 && 
+                gameStats.stroopChallenges.success / gameStats.stroopChallenges.attempts < 0.7) {
+                tips.push('• 对于斯特鲁普测试：不要读文字，只关注墨水颜色');
+            }
+            
+            tips.push('• 定期练习 - 认知抑制能力会随着训练而提高');
+            tips.push('• 在日常生活中，养成在冲动行事前停下来的习惯');
+            
+            const tipsList = document.getElementById('improvement-tips');
+            tipsList.innerHTML = tips.slice(0, 5).join('<br>');
+        }
+        
+        function restartGame() {
+            document.getElementById('results-screen').classList.add('hidden');
+            document.getElementById('welcome-screen').classList.remove('hidden');
+        }
+    </script>
+</body>
+</html>
